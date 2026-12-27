@@ -23,6 +23,11 @@ function serializeCookies(jar: Map<string, string>): string {
   return [...jar.entries()].map(([name, value]) => `${name}=${value}`).join("; ");
 }
 
+export function anonymousSession(): Session {
+  const token7 = randomToken();
+  return { cookie: `wikidot_token7=${token7}`, token7 };
+}
+
 export async function login(): Promise<Session> {
   const config = loadConfig();
   const username = process.env.WIKIDOT_USERNAME;

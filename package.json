@@ -1,11 +1,13 @@
 {
   "name": "ubmhbot",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "dry": "npm run build && node dist/index.js --dry-run",
+    "test": "npm run build && node --test \"test/*.test.mjs\""
   },
   "dependencies": {
     "cheerio": "^1.0.0",
@@ -13,6 +15,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
+    "domhandler": "^5.0.3",
     "typescript": "^5.7.3"
   }
 }

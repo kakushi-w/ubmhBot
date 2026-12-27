@@ -1,0 +1,6 @@
+body { font-family: sans-serif; max-width: 60em; margin: auto; padding: 8px 8px 80px; }
+input, select, button, textarea { font: inherit; max-width: 100%; }
+table { border-collapse: collapse; }
+td { border-top: 1px solid #ccc; padding: 8px 4px; vertical-align: top; overflow-wrap: anywhere; }
+[aria-current="true"] { font-weight: bold; }
+#actions { position: fixed; inset: auto 0 0; background: #fff; border-top: 1px solid; padding: 8px; }

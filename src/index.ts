@@ -1,313 +1,228 @@
-import { login } from "./auth.js";
-import { loadAdmins, loadConfig } from "./config.js";
-import { detectBurstGroups, mergeRecords, pruneRecords } from "./detect.js";
-import { fetchRssItems, fetchThreadPosts, savePost } from "./forum.js";
+import { parseArgs } from "node:util";
+import { classifyPosts, aiAvailable } from "./ai.js";
+import { configureWrites, isDryRun } from "./ajax.js";
+import { anonymousSession, login } from "./auth.js";
+import {
+  answerCommands,
+  closeCases,
+  dismissedKeys,
+  priorCases,
+  readCommands,
+  registerFindings,
+  reportCase,
+  runBans,
+  runPending,
+} from "./cases.js";
+import { scanDiscussions } from "./complete.js";
+import { isProtected, loadConfig } from "./config.js";
+import { detect } from "./detect.js";
+import { fetchFeedThreads, fetchNewThreads, fetchRecentPosts, listCategories, resolvePageThread } from "./forum.js";
 import { log } from "./log.js";
-import {
-  buildDetectionSource,
-  buildResultSource,
-  detectionTitle,
-  parseInstruction,
-  replyTitle,
-} from "./message.js";
-import { deletePage, renamePage } from "./pageAction.js";
-import { fetchSitemap } from "./sitemap.js";
-import {
-  loadPendingThreads,
-  loadRecentPages,
-  loadTimeline,
-  saveDetection,
-  savePendingThreads,
-  saveRecentPages,
-  saveTimeline,
-} from "./state.js";
+import { fetchChanges, fetchPageTags, inspectPage } from "./pages.js";
+import { acceptOps, loadOps, runManual, settleOps } from "./ops.js";
+import { buildPanel } from "./panel.js";
+import { emptyState, loadState, saveState } from "./state.js";
 import { nowSeconds, sleep } from "./util.js";
-import { queryPageAuthor } from "./pageInfo.js";
 import type {
-  DetectionGroup,
-  ForumPost,
-  HandledPage,
-  Instruction,
-  PageRecord,
-  PendingThread,
+  AiVerdict,
+  BotState,
+  PageChange,
+  PageDetails,
+  RecentPost,
   Session,
+  ThreadInfo,
+  UserRef,
 } from "./types.js";
 
-const maxCandidates = 300;
-const queryDelay = 300;
-const deletedPrefix = "deleted:";
+const day = 86400;
 
-async function collectNewPages(session: Session, since: number): Promise<PageRecord[]> {
-  const entries = await fetchSitemap(session);
-  const candidates = entries
-    .filter((entry) => entry.lastmod === null || entry.lastmod > since)
-    .sort((left, right) => (right.lastmod ?? 0) - (left.lastmod ?? 0));
-
-  if (candidates.length > maxCandidates) {
-    log.warn(
-      { total: candidates.length, kept: maxCandidates },
-      "candidate list truncated, older candidates skipped"
-    );
+function recordHistory(state: BotState, events: { user: UserRef; createdAt: number }[]): void {
+  let latest = state.lastEventAt;
+  for (const { user, createdAt } of events) {
+    latest = Math.max(latest, createdAt);
+    if (!user.id || createdAt <= state.lastEventAt) continue;
+    const entry = (state.users[user.id] ??= { firstSeen: createdAt, activity: 0 });
+    entry.firstSeen = Math.min(entry.firstSeen, createdAt);
+    entry.activity++;
   }
-
-  const scanned = candidates.slice(0, maxCandidates);
-  log.info({ count: scanned.length }, "scanning candidate pages");
-
-  const records: PageRecord[] = [];
-  for (const entry of scanned) {
-    const info = await queryPageAuthor(session, entry.page);
-    await sleep(queryDelay);
-    if (!info) continue;
-    if (info.createdAt <= since) continue;
-    records.push({
-      page: entry.page,
-      pageId: info.pageId,
-      author: info.author,
-      createdAt: info.createdAt,
-    });
-  }
-
-  log.info({ count: records.length }, "new pages resolved");
-  return records;
+  state.lastEventAt = latest;
 }
 
-async function renameToDeleted(session: Session, record: PageRecord): Promise<string | null> {
-  const flattened = record.page.replace(/:/g, "-");
-  const candidates = [
-    `${deletedPrefix}${record.page}`,
-    `${deletedPrefix}${flattened}`,
-    `${deletedPrefix}${flattened}-${record.pageId}`,
-  ];
-
-  for (const candidate of new Set(candidates)) {
-    if (await renamePage(session, record.pageId, candidate)) return candidate;
-  }
-
-  log.error({ page: record.page, pageId: record.pageId }, "unable to move page to deleted");
-  return null;
+async function bootstrapHistory(session: Session, state: BotState, now: number): Promise<void> {
+  log.info({}, "building user history");
+  const changes = await fetchChanges(session, now - 180 * day);
+  const posts = await fetchRecentPosts(session, now - 90 * day, 40);
+  recordHistory(state, [...changes, ...posts]);
 }
 
-async function handleGroups(
+async function inspectNewPages(
   session: Session,
-  groups: PageRecord[][],
-  handledPageIds: Set<string>
-): Promise<{ group: DetectionGroup; failedNames: string[] }[]> {
-  const results: { group: DetectionGroup; failedNames: string[] }[] = [];
-
-  for (const group of groups) {
-    const author = group[0]?.author;
-    if (!author) continue;
-
-    const pages: HandledPage[] = [];
-    const failedNames: string[] = [];
-
-    for (const record of group) {
-      handledPageIds.add(record.pageId);
-      const deletedName = await renameToDeleted(session, record);
-      if (!deletedName) {
-        failedNames.push(record.page);
-        continue;
-      }
-      pages.push({
-        pageId: record.pageId,
-        originalName: record.page,
-        deletedName,
-        createdAt: record.createdAt,
-      });
-    }
-
-    if (pages.length === 0) continue;
-    results.push({ group: { author, pages }, failedNames });
+  state: BotState,
+  changes: PageChange[],
+  now: number
+): Promise<Map<string, PageDetails>> {
+  const { pages } = loadConfig();
+  const details = new Map<string, PageDetails>();
+  const due = changes.filter(
+    (change) =>
+      change.flags.includes("N") &&
+      !change.page.startsWith("deleted:") &&
+      !isProtected(change.user) &&
+      change.createdAt <= now - pages.graceSeconds &&
+      state.checkedPages[change.page] !== change.createdAt
+  );
+  if (!due.length) return details;
+  const tags = await fetchPageTags(session);
+  for (const change of due.slice(0, pages.maxInspect)) {
+    const info = await inspectPage(session, change.page, tags.get(change.page) ?? null);
+    if (info) details.set(change.page, info);
+    state.checkedPages[change.page] = change.createdAt;
+    await sleep(250);
   }
-
-  return results;
+  return details;
 }
 
-async function runPageOperations(
-  session: Session,
-  thread: PendingThread,
-  instruction: Instruction
-): Promise<HandledPage[]> {
-  const failed: HandledPage[] = [];
-
-  for (const page of thread.pages) {
-    const ok =
-      instruction === "delete"
-        ? await deletePage(session, page.pageId)
-        : await renamePage(session, page.pageId, page.originalName);
-    if (!ok) failed.push(page);
-  }
-
-  return failed;
+async function classify(
+  state: BotState,
+  posts: RecentPost[],
+  now: number
+): Promise<Map<number, AiVerdict>> {
+  const config = loadConfig();
+  if (!aiAvailable()) return new Map();
+  const since = Math.max(state.aiCheckedUntil, now - config.lookbackSeconds);
+  const exempt = new Set([...config.forum.exemptThreadIds, config.threadId]);
+  const queue = posts.filter(
+    (post) => post.createdAt > since && !isProtected(post.user) && !exempt.has(post.threadId) && post.text
+  );
+  const { verdicts, checkedUntil } = await classifyPosts(queue);
+  if (checkedUntil !== null) state.aiCheckedUntil = checkedUntil;
+  log.info({ queued: queue.length, classified: verdicts.size }, "ai classification finished");
+  return verdicts;
 }
 
-function findInstruction(
-  posts: ForumPost[],
-  thread: PendingThread,
-  admins: string[]
-): { post: ForumPost; instruction: Instruction } | null {
-  const replies = posts
-    .filter((post) => post.parentId === thread.postId)
-    .sort((left, right) => left.createdAt - right.createdAt);
-
-  for (const reply of replies) {
-    if (!admins.includes(reply.authorName.toLowerCase())) continue;
-    const instruction = parseInstruction(reply.text);
-    if (!instruction) continue;
-    return { post: reply, instruction };
-  }
-
-  return null;
-}
-
-async function replyResult(
-  session: Session,
-  thread: PendingThread,
-  found: { post: ForumPost; instruction: Instruction },
-  failed: HandledPage[]
-): Promise<void> {
-  const postId = await savePost(session, {
-    parentId: thread.postId,
-    title: replyTitle,
-    source: buildResultSource(thread, found.instruction, found.post.authorName, failed),
+export async function run(options: {
+  dryRun: boolean;
+  days?: number;
+  session?: Session;
+  panelFile?: string;
+}): Promise<BotState> {
+  const config = loadConfig();
+  if (options.days) config.lookbackSeconds = options.days * day;
+  configureWrites({
+    dryRun: options.dryRun,
+    limit: loadOps().length ? config.panel.maxWritesPerRun : config.maxWritesPerRun,
   });
 
-  if (postId === null) {
-    log.error({ postId: thread.postId }, "result reply failed to post");
-  }
-}
+  const now = nowSeconds();
+  const session = options.session ?? (options.dryRun ? anonymousSession() : await login());
+  const state = loadState() ?? emptyState();
+  const save = () => {
+    if (!isDryRun()) saveState(state);
+  };
 
-async function processPendingThreads(
-  session: Session,
-  threads: PendingThread[],
-  startedAt: number
-): Promise<PendingThread[]> {
-  if (threads.length === 0) return threads;
+  const task = isDryRun() ? { scanDays: null, threads: [] } : await acceptOps(session, state, save);
+  await runManual(session, state, save);
+  save();
 
-  const admins = loadAdmins().map((name) => name.toLowerCase());
-  const items = await fetchRssItems(session);
-  const needsCheck = threads.filter((thread) =>
-    items.some((item) => item.createdAt > thread.lastCheckedAt)
-  );
-
-  if (needsCheck.length === 0) {
-    log.info({ pending: threads.length }, "no new forum replies");
-    return threads;
+  await readCommands(session, state, now, save);
+  for (const record of state.cases) {
+    await runPending(session, record, save);
+    await runBans(session, record);
+    save();
+    await answerCommands(session, record);
+    save();
   }
 
-  const posts = await fetchThreadPosts(
-    session,
-    needsCheck.map((thread) => thread.postId)
-  );
-  const remaining: PendingThread[] = [];
+  if (Object.keys(state.users).length === 0) await bootstrapHistory(session, state, now);
 
-  for (const thread of threads) {
-    if (!needsCheck.includes(thread)) {
-      remaining.push(thread);
+  const since = now - config.lookbackSeconds;
+  const skipped = new Set([config.forum.quarantineCategoryId, ...config.forum.excludedCategoryIds]);
+  const categories = (await listCategories(session)).map(({ id }) => id).filter((id) => !skipped.has(id));
+  const threads: ThreadInfo[] = [];
+  for (const id of categories) {
+    threads.push(...(await fetchNewThreads(session, id, since, config.forum.maxPostPages)));
+  }
+  const posts = await fetchRecentPosts(session, since, config.forum.maxPostPages);
+  if (posts.some((post) => !post.threadId)) {
+    const feed = await fetchFeedThreads(session);
+    for (const post of posts) {
+      const threadId = post.page && feed.get(post.postId);
+      if (threadId) state.pageThreads[post.page!] = threadId;
+    }
+  }
+  for (const page of new Set(posts.flatMap((post) => (post.threadId ? [] : [post.page!])))) {
+    const threadId = state.pageThreads[page] ?? (await resolvePageThread(session, page));
+    if (!threadId) {
+      log.warn({ page }, "discussion thread not resolved");
       continue;
     }
+    state.pageThreads[page] = threadId;
+    for (const post of posts) if (!post.threadId && post.page === page) post.threadId = threadId;
+  }
+  const changes = await fetchChanges(session, since);
+  log.info({ threads: threads.length, posts: posts.length, changes: changes.length }, "scan finished");
 
-    const found = findInstruction(posts, thread, admins);
-    if (!found) {
-      remaining.push({ ...thread, lastCheckedAt: startedAt });
-      continue;
-    }
+  recordHistory(state, [...changes, ...posts]);
+  const findings = detect({
+    now,
+    config,
+    posts: posts.filter((post) => post.threadId > 0),
+    threads,
+    changes,
+    pageDetails: await inspectNewPages(session, state, changes, now),
+    verdicts: await classify(state, posts, now),
+    users: state.users,
+    priors: priorCases(state),
+    dismissed: dismissedKeys(state),
+  });
+  registerFindings(state, findings, now);
+  save();
 
-    log.info(
-      { postId: thread.postId, instruction: found.instruction, operator: found.post.authorName },
-      "instruction received"
-    );
-
-    const failed = await runPageOperations(session, thread, found.instruction);
-
-    if (failed.length > 0) {
-      log.error(
-        {
-          postId: thread.postId,
-          total: thread.totalPages,
-          failed: failed.map((page) => page.deletedName),
-        },
-        "instruction partially failed, keeping thread for retry"
-      );
-
-      if (!thread.notifiedFailure) {
-        await replyResult(session, thread, found, failed);
-      }
-
-      remaining.push({ ...thread, pages: failed, notifiedFailure: true });
-      continue;
-    }
-
-    await replyResult(session, thread, found, []);
-    log.info({ postId: thread.postId }, "thread resolved and removed from watch list");
+  for (const record of state.cases) {
+    if (!record.items.some((item) => item.listedAt === null)) continue;
+    await runPending(session, record, save);
+    await runBans(session, record);
+    await reportCase(session, record, now);
+    save();
   }
 
-  return remaining;
-}
-
-async function main(): Promise<void> {
-  const config = loadConfig();
-  const timeline = loadTimeline();
-  const startedAt = nowSeconds();
-
-  if (!timeline) {
-    saveTimeline(startedAt);
-    log.info({ lastCheckedAt: startedAt }, "first run, only timeline saved");
-    return;
+  try {
+    await scanDiscussions(session, state, changes, now, save);
+  } catch (err) {
+    log.error({ err }, "discussion check failed");
   }
 
-  const session = await login();
-  const pendingThreads = loadPendingThreads();
+  settleOps(state);
+  closeCases(state, now);
+  for (const [page, createdAt] of Object.entries(state.checkedPages)) {
+    if (createdAt < now - 60 * day) delete state.checkedPages[page];
+  }
+  save();
 
-  const freshRecords = await collectNewPages(session, timeline.lastCheckedAt);
-  const records = mergeRecords(loadRecentPages(), freshRecords);
-  const groups = detectBurstGroups(records, config.windowSeconds, config.pageThreshold);
-
-  const handledPageIds = new Set<string>();
-  const handled = await handleGroups(session, groups, handledPageIds);
-
-  if (handled.length > 0) {
-    const detectionFile = saveDetection(
-      startedAt,
-      handled.map((entry) => entry.group)
-    );
-
-    for (const entry of handled) {
-      const postId = await savePost(session, {
-        parentId: "",
-        title: detectionTitle,
-        source: buildDetectionSource(entry.group, entry.failedNames),
-      });
-      if (postId === null) {
-        log.error({ author: entry.group.author }, "post failed, thread not tracked");
-        continue;
-      }
-      pendingThreads.push({
-        postId,
-        author: entry.group.author,
-        detectionFile,
-        postedAt: startedAt,
-        lastCheckedAt: startedAt,
-        notifiedFailure: false,
-        totalPages: entry.group.pages.length,
-        pages: entry.group.pages,
-      });
+  if (options.panelFile) {
+    try {
+      const actual = isDryRun() ? (loadState() ?? emptyState()) : state;
+      await buildPanel(options.panelFile, actual, task);
+      save();
+    } catch (err) {
+      log.error({ err }, "panel list not updated");
     }
   }
-
-  const remaining = await processPendingThreads(session, pendingThreads, startedAt);
-
-  savePendingThreads(remaining);
-  saveRecentPages(pruneRecords(records, startedAt, config.windowSeconds, handledPageIds));
-  saveTimeline(startedAt);
 
   log.info(
-    { detected: handled.length, pending: remaining.length, lastCheckedAt: startedAt },
+    { findings: findings.length, open: state.cases.filter((record) => !record.closedAt).length },
     "run finished"
   );
+  return state;
 }
 
-main().catch((err: unknown) => {
-  log.error({ err }, "run failed");
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.filename === process.argv[1]) {
+  const { values } = parseArgs({
+    options: { "dry-run": { type: "boolean", default: false }, days: { type: "string" }, panel: { type: "string" } },
+  });
+  const days = Number(values.days || process.env.LOOKBACK_DAYS || 0);
+  run({ dryRun: values["dry-run"], ...(days > 0 ? { days } : {}), ...(values.panel ? { panelFile: values.panel } : {}) }).catch((err: unknown) => {
+    log.error({ err }, "run failed");
+    process.exitCode = 1;
+  });
+}

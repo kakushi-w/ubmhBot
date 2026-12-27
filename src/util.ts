@@ -1,3 +1,5 @@
+import type { ItemKind } from "./types.js";
+
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -18,4 +20,10 @@ export function randomToken(): string {
     out += alphabet[Math.floor(Math.random() * alphabet.length)];
   }
   return out;
+}
+
+export function itemKey(item: { kind: ItemKind; id: string; createdAt: number }): string {
+  return item.kind === "page" || item.kind === "edit"
+    ? `${item.kind}:${item.id}@${item.createdAt}`
+    : `${item.kind}:${item.id}`;
 }

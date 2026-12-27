@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "lastEventAt": 1798378760,
+  "lastEventAt": 1798387682,
   "nextCaseId": 4,
   "users": {
     "1899481": {
@@ -141,7 +141,7 @@
     },
     "9526940": {
       "firstSeen": 1783304200,
-      "activity": 682
+      "activity": 688
     },
     "9533719": {
       "firstSeen": 1791084815,
@@ -261,7 +261,7 @@
     },
     "10189043": {
       "firstSeen": 1794549784,
-      "activity": 14
+      "activity": 15
     },
     "10190271": {
       "firstSeen": 1784342040,
@@ -508,7 +508,7 @@
         "内容包含屏蔽词"
       ],
       "reportPostId": 9303969,
-      "lastCheckedAt": 1798378645,
+      "lastCheckedAt": 1798387677,
       "handledReplies": [
         9304131
       ],
@@ -2056,7 +2056,7 @@
         "内容包含屏蔽词"
       ],
       "reportPostId": 9303971,
-      "lastCheckedAt": 1798378645,
+      "lastCheckedAt": 1798387677,
       "handledReplies": [
         9304132
       ],
@@ -2558,9 +2558,24 @@
         "内容包含敏感词，请人工核实"
       ],
       "reportPostId": 9303973,
-      "lastCheckedAt": 1798378645,
-      "handledReplies": [],
-      "commands": [],
+      "lastCheckedAt": 1798387677,
+      "handledReplies": [
+        9304629
+      ],
+      "commands": [
+        {
+          "postId": 9304629,
+          "operator": "HuanYu_BiN",
+          "label": "忽略",
+          "action": "ignore",
+          "nos": [
+            1
+          ],
+          "ban": null,
+          "notified": true,
+          "done": true
+        }
+      ],
       "items": [
         {
           "kind": "post",
@@ -2570,13 +2585,13 @@
           "origin": "6893538",
           "note": "包含敏感词",
           "no": 1,
-          "state": "flagged",
+          "state": "ignored",
           "listedAt": 1798373827,
           "attempts": 0
         }
       ],
       "banned": false,
-      "closedAt": null
+      "closedAt": 1798387677
     }
   ],
   "manual": [],
@@ -2714,6 +2729,10 @@
     "2048": {
       "missing": false,
       "at": 1798373414
+    },
+    "2165": {
+      "missing": false,
+      "at": 1798387677
     },
     "4399": {
       "missing": false,
@@ -4637,7 +4656,7 @@
     },
     "xvhxdnsjsuygshsjskusy": {
       "missing": false,
-      "at": 1798373414
+      "at": 1798387677
     },
     "zero-exponentiation": {
       "missing": false,
@@ -5562,6 +5581,230 @@
     "wangbin": {
       "missing": false,
       "at": 1798378645
+    },
+    "ubc:xiao-you-xi": {
+      "missing": true,
+      "at": 1798387677
+    },
+    "snake": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "2022-competition": {
+      "missing": true,
+      "at": 1798387677
+    },
+    "eatkano": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "phone-cpu": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "zzyhzyyhlzs": {
+      "missing": true,
+      "at": 1798387677
+    },
+    "reaction-test": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "ubc:18comic": {
+      "missing": true,
+      "at": 1798387677
+    },
+    "scp-ubmh-6700": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "dogggg": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "fake-money-produce": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "greatpages": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "scpper": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "aad": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "vpn2": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "vpn": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "shindanmaker": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "iw233": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "nihuawocai": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "open-mouth": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "lonic-app": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "www": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "ge-ge-guo-jia-you-ge-ge-guo-jia-de-guo-ge": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "thiswaifudoesnotexist": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "name": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "yavt": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "wzq": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "zzkia": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "money-money": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "mmoersima": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "sky-high": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "tictactoe": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "2021-1-02": {
+      "missing": true,
+      "at": 1798387677
+    },
+    "rpg-mo": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "yorg": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "scp-foundation-collection": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "ubc:xslist": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "internet-portal": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "china-bigpixel": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "sj1": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "anye": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "lagged": {
+      "missing": true,
+      "at": 1798387677
+    },
+    "jvav": {
+      "missing": true,
+      "at": 1798387677
+    },
+    "pexels": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "gamesforthebrain": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "steamsss": {
+      "missing": true,
+      "at": 1798387677
+    },
+    "picrew": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "kyaru": {
+      "missing": true,
+      "at": 1798387677
+    },
+    "man-of-the-20": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "gld": {
+      "missing": true,
+      "at": 1798387677
+    },
+    "zxsc-plogo": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "boring3": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "lbgf100": {
+      "missing": true,
+      "at": 1798387677
+    },
+    "yblx": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "huaji": {
+      "missing": false,
+      "at": 1798387677
+    },
+    "jojo-2048": {
+      "missing": false,
+      "at": 1798387677
     }
   },
   "notices": {},

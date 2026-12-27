@@ -100,7 +100,7 @@ test("攻击持续：追加到同一记录，旧指令不波及新项目", async
   assert.equal(named("deletePost").length, 1);
   assert.ok(late.every((id) => site.threads.get(id).categoryId === trash));
   assert.equal(reports().length, 1);
-  assert.ok(replies().some((p) => p.source.includes("仍在继续")));
+  assert.ok(replies().some((p) => p.source.includes("仍在发布异常内容")));
 });
 
 test("误判恢复后不再重复隔离", async () => {
@@ -202,7 +202,7 @@ test("权限不足时如实汇报", async () => {
   site.failEvents.add("moveThread");
   await go();
   assert.match(reports()[0].source, /机器人权限不足/);
-  assert.match(reports()[0].source, /尚未对以下内容做任何改动/);
+  assert.match(reports()[0].source, /尚未对上述内容进行处理/);
 });
 
 test("autoDelete 只对注销账号生效", async () => {
@@ -245,7 +245,7 @@ test("自动封禁：默认关；打开后先移出成员再封，只试一次�
   assert.deepEqual([...site.blocked], ["5"]);
   assert.deepEqual(site.writes.filter((w) => /block|remove/.test(w.event) && /User|Member/.test(w.event)).map((w) => w.event), ["blockUser", "removeMember", "blockUser"]);
   assert.equal(named("blockUser")[0].userId, "5");
-  assert.ok(reports().some((p) => p.source.includes("自动封禁：已移出成员并封禁")));
+  assert.ok(reports().some((p) => p.source.includes("自动封禁结果：已移出成员并封禁")));
 });
 
 test("自动封禁失败只试一次，注销账号不封", async () => {

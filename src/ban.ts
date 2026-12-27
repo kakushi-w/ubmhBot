@@ -3,8 +3,8 @@ import { isProtected } from "./config.js";
 import type { Session, UserRef } from "./types.js";
 
 export async function banUser(session: Session, user: UserRef, reason: string): Promise<string> {
-  if (user.deleted) return "账号已注销，无需封禁";
-  if (!user.id || isProtected(user)) return "目标受保护或没有用户 ID，未执行";
+  if (user.deleted) return "该账号已注销，无需封禁";
+  if (!user.id || isProtected(user)) return "该用户受保护或无法获取用户 ID，未执行封禁";
   const block = () =>
     writeAmc(
       session,
@@ -22,7 +22,7 @@ export async function banUser(session: Session, user: UserRef, reason: string): 
   });
   if (!removed.ok) return `封禁失败（${first.status}，移出成员：${removed.status}）`;
   const second = await block();
-  return second.ok ? "已移出成员并封禁" : `封禁失败（${second.status}），但已移出成员`;
+  return second.ok ? "已移出成员并封禁" : `封禁失败（${second.status}），该用户已被移出成员`;
 }
 
 export async function unbanUser(session: Session, user: UserRef): Promise<string> {

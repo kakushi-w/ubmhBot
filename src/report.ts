@@ -13,19 +13,19 @@ const stateNames = {
 
 const statusNames: Record<string, string> = {
   no_permission: "机器人权限不足",
-  missing_category: "不知道原来的分类，请在面板里选一个",
+  missing_category: "无法确定原分类，请在面板中选择",
   no_response: "Wikidot 无响应",
-  thread_unreadable: "讨论串读取失败",
-  edit_form_unavailable: "无法打开帖子编辑",
+  thread_unreadable: "无法读取讨论串",
+  edit_form_unavailable: "无法编辑该帖子",
   source_too_long: "源代码过长",
-  history_unreadable: "历史记录读取失败",
-  newer_edit_exists: "之后已有别人编辑，或页面由该用户创建",
-  page_unreadable: "读不到页面源代码",
-  page_locked: "有人正在编辑",
-  write_limit: "本次写入已达上限，请再点一次",
-  verify_failed: "补上后检查不通过，请人工查看",
+  history_unreadable: "无法读取历史记录",
+  newer_edit_exists: "该页面已有后续编辑，或由该用户创建",
+  page_unreadable: "无法读取页面源代码",
+  page_locked: "该页面正在被编辑",
+  write_limit: "已达单次写入上限，请重新提交",
+  verify_failed: "添加后校验未通过，请人工核实",
   page_missing: "页面不存在",
-  backup_failed: "源代码备份失败，未删除",
+  backup_failed: "源代码备份失败，页面未删除",
 };
 
 export function userTag(user: UserRef): string {
@@ -52,15 +52,16 @@ export function statusText(status: string): string {
 }
 
 function itemLine(item: CaseItem): string {
-  const parts = [`${item.no}. ${kindNames[item.kind]} ${itemUrl(item)}`, stateNames[item.state]];
-  if (item.note) parts.push(clean(item.note));
-  if (item.error) parts.push(`操作失败：${statusText(item.error)}`);
-  return parts.join(" · ");
+  const details: string[] = [stateNames[item.state]];
+  if (item.note) details.push(clean(item.note));
+  if (item.error) details.push(`处理失败：${statusText(item.error)}`);
+  const name = `${kindNames[item.kind]} ${clean(item.id)}`;
+  return `${item.no}. [${itemUrl(item)} ${name}]（${details.join("，")}）`;
 }
 
 function itemList(items: CaseItem[]): string[] {
   return [
-    `[[collapsible show="展开全部 ${items.length} 项" hide="收起"]]`,
+    `[[collapsible show="查看全部 ${items.length} 项" hide="收起"]]`,
     items.map(itemLine).join("\n"),
     "",
     "[[/collapsible]]",
@@ -71,39 +72,51 @@ export function countKinds(items: CaseItem[]): string {
   return (Object.keys(kindNames) as (keyof typeof kindNames)[])
     .map((kind) => [kind, items.filter((item) => item.kind === kind).length] as const)
     .filter(([, count]) => count > 0)
-    .map(([kind, count]) => `**${count}**个${kindNames[kind]}`)
+    .map(([kind, count]) => `${count} 个${kindNames[kind]}`)
     .join("、");
 }
 
+function isolationText(items: CaseItem[]): string {
+  const isolated = items.filter((item) => item.state === "quarantined");
+  if (!isolated.length) return "尚未对上述内容进行处理。";
+  const kinds = new Set(isolated.map((item) => item.kind));
+  const places = [
+    ...(kinds.has("thread") ? ["讨论串已移至回收分类并锁定"] : []),
+    ...(kinds.has("post") ? ["帖子内容已隐藏"] : []),
+    ...(kinds.has("page") ? ["页面已移至 {{deleted}} 分类"] : []),
+  ];
+  return `已隔离其中 ${isolated.length} 项，可随时恢复。${places.join("，")}。`;
+}
+
 export function reportSource(record: Case, items: CaseItem[], followUp: boolean): string {
-  const isolated = items.filter((item) => item.state === "quarantined").length;
   const lines = [
     followUp
-      ? `${userTag(record.user)}仍在继续，新增${countKinds(items)}。`
-      : `${userTag(record.user)}触发异常检测，涉及${countKinds(items)}。异常分**${record.score}**。`,
+      ? `${userTag(record.user)} 仍在发布异常内容，新增 ${countKinds(items)}。`
+      : `检测到 ${userTag(record.user)} 存在异常行为，涉及 ${countKinds(items)}，异常评分为 ${record.score} 分。`,
+    "",
+    "触发原因：",
     "",
     ...record.reasons.map((reason) => `* ${clean(reason)}`),
     "",
-    isolated > 0
-      ? `其中**${isolated}**项已隔离，可随时恢复：讨论串移入回收分类并锁定，帖子暂时隐藏，页面移到{{deleted}}分类。`
-      : "尚未对以下内容做任何改动。",
+    isolationText(items),
     "",
     ...itemList(items),
     "",
   ];
   if (followUp) {
-    lines.push("继续回复本帖或原检出帖即可下达指令，编号连续有效。");
+    lines.push("请回复此帖或原检出帖下达指令，编号与原检出帖连续。");
     return lines.join("\n");
   }
   const kinds = new Set(items.map((item) => item.kind));
-  lines.push("请管理员审查后回复指令，整条回复只写指令：", "");
-  lines.push("* **删除** 永久删除全部（讨论串会清空帖子和标题，空壳留在回收分类），也可写 **删除 1,3-5** 或 **删除 除了 2**");
-  lines.push("* **恢复** 撤销隔离，视为误判，编号写法同上");
+  lines.push("请管理员审查后回复以下指令，回复中请勿包含其他内容：", "");
+  lines.push("* 删除：永久删除相关内容，不可恢复。");
+  lines.push("* 恢复：撤销隔离，并视为误判。");
   if (items.some((item) => item.state === "flagged")) {
-    lines.push("* **隔离** 先隔离待处理的项目，**忽略** 不处理待处理的项目");
+    lines.push("* 隔离：隔离待处理的内容。", "* 忽略：不处理待处理的内容。");
   }
-  if (kinds.has("edit")) lines.push("* **回退** 把被改动的页面恢复到该用户编辑之前的版本");
-  if (!record.user.deleted) lines.push("* **封禁** 或 **删除并封禁**");
+  if (kinds.has("edit")) lines.push("* 回退：将页面恢复至该用户编辑前的版本。");
+  if (!record.user.deleted) lines.push("* 封禁：封禁该用户。", "* 删除并封禁：删除相关内容，并封禁该用户。");
+  lines.push("", "如需指定项目，请在指令后填写编号，例如 {{删除 1,3-5}} 或 {{删除 除了 2}}。封禁指令不支持编号。");
   return lines.join("\n");
 }
 
@@ -111,25 +124,27 @@ export function resultSource(record: Case, command: CaseCommand): string {
   const targets = record.items.filter((item) => command.nos.includes(item.no));
   const failed = targets.filter((item) => item.pending && item.error);
   const waiting = targets.filter((item) => item.pending && !item.error);
-  const lines = [`已收到[[*user ${command.operator}]]的指示：**${command.label}**。`];
+  const lines = [`已收到 [[*user ${command.operator}]] 的指令：${command.label}。`];
 
   if (targets.length > 0) {
-    lines.push(`共**${targets.length}**项，完成**${targets.length - failed.length - waiting.length}**项。`);
+    lines.push(`共 ${targets.length} 项，已完成 ${targets.length - failed.length - waiting.length} 项。`);
   } else if (command.action) {
-    lines.push("没有可以执行该指令的项目。");
+    lines.push("暂无可执行该指令的项目。");
   }
   if (command.banResult) lines.push(command.banResult + "。");
-  const partial = targets.filter((item) => item.state === "deleted" && item.error === undefined && item.note?.includes("别人回复"));
+  const partial = targets.filter(
+    (item) => item.state === "deleted" && item.error === undefined && item.note?.includes("其他用户的回复")
+  );
   if (partial.length > 0) {
-    lines.push(`有**${partial.length}**项下面带有别人的回复，删除会连带删掉那些回复，因此只隐藏了该用户的内容。`);
+    lines.push(`其中 ${partial.length} 项包含其他用户的回复，为避免一并删除，仅隐藏了该用户的内容。`);
   }
-  if (waiting.length > 0) lines.push(`**${waiting.length}**项留到下次运行继续。`);
-  if (failed.length > 0) lines.push("以下项目失败，后续会重试：", "", ...itemList(failed));
+  if (waiting.length > 0) lines.push(`其余 ${waiting.length} 项将在下次运行时继续处理。`);
+  if (failed.length > 0) lines.push("以下项目处理失败，将在后续运行时重试：", "", ...itemList(failed));
   return lines.join("\n");
 }
 
 export const helpSource = [
-  "没有看懂这条指令，未执行任何操作。整条回复只写指令，例如：",
+  "无法识别该指令，未执行任何操作。回复中请仅包含指令，例如：",
   "",
   "* 删除",
   "* 删除 1,3-5",

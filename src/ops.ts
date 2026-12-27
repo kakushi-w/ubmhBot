@@ -198,7 +198,7 @@ export async function acceptOps(session: Session, state: BotState, save: () => v
       else if (op.action === "complete") {
         const pages = op.items.filter((item) => item.kind === "page").map((item) => item.id);
         const listed = pages.filter((page) => state.modules[page]?.missing);
-        entry.failed.push(...pages.filter((page) => !listed.includes(page)).map((page) => `page:${page} 不在缺讨论区名单里`));
+        entry.failed.push(...pages.filter((page) => !listed.includes(page)).map((page) => `page:${page} 不在缺少讨论区的名单中`));
         await completePages(session, state, listed, entry);
       } else if (op.action === "ban") {
         for (const user of op.users) {
@@ -239,8 +239,8 @@ export function settleOps(state: BotState): void {
     entry.waiting = own.filter((item) => item.pending && !item.error).length;
     entry.failed = [...refused, ...failed.map((item) => `${item.kind}:${item.id} ${statusText(item.error!)}`)];
     entry.done = entry.total - entry.waiting - entry.failed.length;
-    const kept = own.filter((item) => item.note?.includes("别人回复")).length;
-    entry.notes = kept ? [`${kept} 项带有别人回复，只隐藏了本人内容`] : [];
+    const kept = own.filter((item) => item.note?.includes("其他用户的回复")).length;
+    entry.notes = kept ? [`${kept} 项包含其他用户的回复，仅隐藏本人内容`] : [];
   }
   state.panelLog = state.panelLog.slice(-100);
   const floor = nowSeconds() - keepDays * 86400;

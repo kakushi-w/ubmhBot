@@ -212,7 +212,7 @@ export async function buildPanel(file: string, state: BotState, task: PanelTask)
       .filter((post) => {
         const own = done.get(`post:${post.id}`);
         const parent = done.get(`thread:${post.thread}`);
-        if (own?.state === "deleted" && !own.note?.includes("别人回复")) return false;
+        if (own?.state === "deleted" && !own.note?.includes("其他用户的回复")) return false;
         return parent?.state !== "deleted" || !parent.cascade;
       })
       .sort((left, right) => right.at - left.at),

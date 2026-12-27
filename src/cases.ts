@@ -130,7 +130,7 @@ async function backupPage(session: Session, record: Owner, item: CaseItem, sourc
     threadId: config.threadId,
     parentId: record.reportPostId,
     title: record.id ? `删除前备份 #${record.id}-${item.no}` : "删除前备份",
-    source: `页面{{${item.origin}}}的源代码：\n\n[[collapsible show="展开源代码" hide="收起"]]\n[[code]]\n${safe}\n[[/code]]\n[[/collapsible]]`,
+    source: `页面 {{${item.origin}}} 的源代码如下：\n\n[[collapsible show="查看源代码" hide="收起"]]\n[[code]]\n${safe}\n[[/code]]\n[[/collapsible]]`,
   });
   return postId !== null;
 }
@@ -155,7 +155,7 @@ async function runItem(session: Session, record: Owner, item: CaseItem): Promise
       } else {
         const removed = await removeUserPosts(session, threadId, record.user);
         if (!removed.ok) return removed.status;
-        if (removed.hidden > 0) item.note = "带有别人回复，已隐藏本人内容";
+        if (removed.hidden > 0) item.note = "包含其他用户的回复，仅隐藏本人内容";
       }
       const cleared = await clearThreadTitle(session, threadId);
       if (!cleared.ok) return cleared.status;
@@ -185,7 +185,7 @@ async function runItem(session: Session, record: Owner, item: CaseItem): Promise
     if (action === "delete") {
       const removed = await removeUserPosts(session, threadId, record.user, Number(item.id));
       if (!removed.ok) return removed.status;
-      if (removed.hidden > 0) item.note = "带有别人回复，已隐藏本人内容";
+      if (removed.hidden > 0) item.note = "包含其他用户的回复，仅隐藏本人内容";
       item.state = "deleted";
       return "ok";
     }
@@ -420,7 +420,7 @@ export async function runBans(session: Session, record: Case): Promise<void> {
   if (auto && acted && !tried && !record.banned && !record.commands.length) {
     const result = await banUser(session, record.user, `检出记录 #${record.id}`);
     record.banned = result.startsWith("已");
-    record.reasons.push(`自动封禁：${result}`);
+    record.reasons.push(`自动封禁结果：${result}`);
   }
 }
 

@@ -144,7 +144,7 @@ export async function completePages(
   }
   await postNotices(session, state);
   const unsent = pages.filter((page) => state.notices[page]).length;
-  if (unsent) entry.notes.push(`${unsent} 个页面的声明还没发出，下次再试`);
+  if (unsent) entry.notes.push(`${unsent} 个页面的声明尚未发出，将在下次运行时重试`);
 }
 
 export async function scanDiscussions(

@@ -125,17 +125,17 @@ export function layoutProblems(html: string, text: string, longPostChars: number
     biggest(/font-size\s*:\s*(\d+(?:\.\d+)?)%/g) >= 1000 ||
     biggest(/font-size\s*:\s*(\d+(?:\.\d+)?)em/g) >= 10;
   if (fixed || floating || viewport || huge || font || sheets) {
-    signals.push({ group: "layout", score: 70, text: "帖子含遮挡或撑破版面的样式" });
+    signals.push({ group: "layout", score: 70, text: "帖子包含遮挡或破坏版面的样式" });
   }
 
   const marks = text.match(/\p{M}/gu)?.length ?? 0;
-  if (marks >= 200) signals.push({ group: "layout", score: 70, text: "帖子堆叠大量组合字符" });
+  if (marks >= 200) signals.push({ group: "layout", score: 70, text: "帖子包含大量组合字符" });
 
   const media = html.match(/<(img|iframe|video|audio|embed)\b/gi)?.length ?? 0;
-  if (media >= 40) signals.push({ group: "layout", score: 40, text: `单帖嵌入 ${media} 个媒体` });
+  if (media >= 40) signals.push({ group: "layout", score: 40, text: `单个帖子嵌入 ${media} 个媒体` });
 
   if (text.length >= longPostChars && !html.includes("collapsible-block")) {
-    signals.push({ group: "layout", score: 40, text: `超长且未折叠（${text.length} 字）` });
+    signals.push({ group: "layout", score: 40, text: `帖子长达 ${text.length} 字且未折叠` });
   }
   return signals;
 }
@@ -144,13 +144,13 @@ function pageProblems(page: string, details: PageDetails, config: BotConfig): st
   const rules = config.pages;
   const category = categoryOf(page);
   const problems: string[] = [];
-  if (!rules.allowedCategories.includes(category)) problems.push(`擅自使用分类 ${category}:`);
+  if (!rules.allowedCategories.includes(category)) problems.push(`使用了未经许可的分类 ${category}`);
   if (details.redirect) return [...problems, "未经批准的重定向页面"];
   if (details.tags?.length === 0 && !rules.untaggedExemptCategories.includes(category)) {
-    problems.push("超过宽限期仍无标签");
+    problems.push("未添加标签");
   }
   if (details.readable && details.textLength < rules.minContentChars && details.mediaCount === 0) {
-    problems.push(`正文仅 ${details.textLength} 字`);
+    problems.push(`正文仅有 ${details.textLength} 字`);
   }
   return problems;
 }
@@ -175,7 +175,7 @@ class Suspect {
     }
     if (item.block) old.block = true;
     if (item.note && !old.note?.includes(item.note)) {
-      old.note = [old.note, item.note].filter(Boolean).join("；");
+      old.note = [old.note, item.note].filter(Boolean).join("，");
     }
   }
 
@@ -292,20 +292,20 @@ export function detect(input: DetectInput): Finding[] {
     const t10 = burst(ownThreads, 10 * minute, forum.threads10m);
     const t60 = burst(ownThreads, hour, forum.threads1h);
     if (t10.hits.length) {
-      entry.add("flood", 50, `10 分钟内开了 ${t10.max} 个讨论串`, t10.hits.map(threadItem));
+      entry.add("flood", 50, `10 分钟内创建 ${t10.max} 个讨论串`, t10.hits.map(threadItem));
     }
     if (t60.hits.length) {
       const severe = t60.max >= forum.threads1hSevere;
-      entry.add("flood", severe ? 70 : 40, `1 小时内开了 ${t60.max} 个讨论串`, t60.hits.map(threadItem));
+      entry.add("flood", severe ? 70 : 40, `1 小时内创建 ${t60.max} 个讨论串`, t60.hits.map(threadItem));
     }
     const t3d = burst(ownThreads, 3 * day, forum.threads3d);
     if (t3d.hits.length) {
-      entry.add("flood", 25, `3 天内开了 ${t3d.max} 个讨论串`, isTrusted ? [] : t3d.hits.map(threadItem));
+      entry.add("flood", 25, `3 天内创建 ${t3d.max} 个讨论串`, isTrusted ? [] : t3d.hits.map(threadItem));
     }
 
     const p10 = burst(elsewhere, 10 * minute, forum.posts10m);
     if (p10.hits.length) {
-      entry.add("flood", 45, `10 分钟内在他人讨论串连发 ${p10.max} 帖`, p10.hits.map((p) => postItem(p)));
+      entry.add("flood", 45, `10 分钟内在他人的讨论串中发布 ${p10.max} 个帖子`, p10.hits.map((p) => postItem(p)));
     }
     const own10 = burst(inOwn, 10 * minute, forum.ownThreadPosts10m);
     if (own10.hits.length) {
@@ -313,24 +313,24 @@ export function detect(input: DetectInput): Finding[] {
       entry.add(
         "flood",
         40,
-        `10 分钟内在自己的讨论串连发 ${own10.max} 帖`,
+        `10 分钟内在本人的讨论串中发布 ${own10.max} 个帖子`,
         ownThreads.filter((thread) => ids.has(thread.threadId)).map(threadItem)
       );
     }
     const spread = maxDistinct(elsewhere, 10 * minute);
     if (spread >= forum.spread10m) {
-      entry.add("flood", 45, `10 分钟内在 ${spread} 个讨论串群发`, elsewhere.map((p) => postItem(p)));
+      entry.add("flood", 45, `10 分钟内在 ${spread} 个讨论串中发帖`, elsewhere.map((p) => postItem(p)));
     }
 
     if (free.length >= 5) {
       const sets = free.map((post) => grams(post.text || post.title));
       const repeated = free.filter((_, i) => sets.some((other, j) => j !== i && similar(sets[i]!, other)));
       if (repeated.length / free.length >= 0.6) {
-        entry.add("flood", 25, `${repeated.length}/${free.length} 帖内容雷同`);
+        entry.add("flood", 25, `${free.length} 个帖子中有 ${repeated.length} 个内容雷同`);
       }
       const empty = free.filter((post) => normalize(post.text).length < 3);
       if (empty.length / free.length >= 0.6) {
-        entry.add("content", 15, `${empty.length}/${free.length} 帖没有实际内容`);
+        entry.add("content", 15, `${free.length} 个帖子中有 ${empty.length} 个无实际内容`);
       }
     }
 
@@ -340,7 +340,7 @@ export function detect(input: DetectInput): Finding[] {
       return others.size >= 2;
     });
     if (shared.length) {
-      entry.add("flood", 45, `与多个新账号发布雷同内容（${shared.length} 帖）`, [
+      entry.add("flood", 45, `${shared.length} 个帖子与其他新账号的内容雷同`, [
         ...shared.filter((post) => starters.get(post.threadId) !== user.id).map((p) => postItem(p)),
         ...ownThreads.filter((t) => shared.some((p) => p.threadId === t.threadId)).map(threadItem),
       ]);
@@ -360,7 +360,7 @@ export function detect(input: DetectInput): Finding[] {
     for (const [windowSeconds, threshold, score, label] of pageRules) {
       const result = burst(newPages, windowSeconds, threshold);
       if (!result.hits.length) continue;
-      entry.add("flood", score, `${label}内新建 ${result.max} 个页面`, result.hits.map((c) => pageItem(c)));
+      entry.add("flood", score, `${label}内创建 ${result.max} 个页面`, result.hits.map((c) => pageItem(c)));
     }
 
     const created = new Set(
@@ -380,13 +380,13 @@ export function detect(input: DetectInput): Finding[] {
       entry.add(
         "rule",
         50,
-        `10 分钟内改动 ${editBurst.max} 个已有页面`,
+        `10 分钟内修改 ${editBurst.max} 个已有页面`,
         editBurst.hits.map((change) => ({ ...pageItem(change), kind: "edit" as const }))
       );
     }
 
     if (siteRaiders.has(user.id) && ownThreads.length >= 2 && !isTrusted) {
-      entry.add("flood", 20, `全站 1 小时内涌入 ${siteBurst.max} 个新账号讨论串`, ownThreads.map(threadItem));
+      entry.add("flood", 20, `全站新账号在 1 小时内创建 ${siteBurst.max} 个讨论串`, ownThreads.map(threadItem));
     }
 
     if (prior === "open" && !isTrusted) {
@@ -395,14 +395,14 @@ export function detect(input: DetectInput): Finding[] {
         ...elsewhere.map((p) => postItem(p)),
         ...newPages.map((c) => pageItem(c)),
       ];
-      if (recent.length) entry.add("flood", 50, "已有未结案记录，仍在继续发布", recent);
+      if (recent.length) entry.add("flood", 50, "此前的检出记录尚未处理完毕，该用户仍在发布内容", recent);
     }
 
     const flood = entry.total("flood");
     if (flood > 0) {
-      if (user.deleted) entry.add("account", 20, "账号已注销");
-      else if (!isTrusted) entry.add("account", 20, "新账号或几乎没有历史活动");
-      else entry.add("account", -30, "有长期活动记录的老用户");
+      if (user.deleted) entry.add("account", 20, "该账号已注销");
+      else if (!isTrusted) entry.add("account", 20, "该账号历史活动较少");
+      else entry.add("account", -30, "该账号长期活跃，已降低评分");
     }
 
     if (flood >= 50 && !isTrusted) {
@@ -415,10 +415,10 @@ export function detect(input: DetectInput): Finding[] {
       return words.some((word) => value.includes(word.toLowerCase()));
     };
     if (free.some((post) => hasWord(post, config.raidWords)) && flood > 0) {
-      entry.add("content", 15, "出现炸站宣言");
+      entry.add("content", 15, "帖子包含炸站宣言");
     }
     const abusive = free.filter((post) => hasWord(post, config.abuseWords));
-    if (abusive.length >= 3) entry.add("content", 20, `${abusive.length} 帖命中辱骂词`);
+    if (abusive.length >= 3) entry.add("content", 20, `${abusive.length} 个帖子包含辱骂用语`);
 
     const severe = free.filter((post) => (input.verdicts.get(post.postId)?.severity ?? 0) >= 3);
     if (severe.length) {
@@ -426,7 +426,7 @@ export function detect(input: DetectInput): Finding[] {
       entry.add(
         "content",
         0,
-        `AI 判定 ${severe.length} 帖严重违规（${labels}），需人工核实`,
+        `AI 判定 ${severe.length} 个帖子严重违规（${labels}），请人工核实`,
         severe.map((post) => postItem(post, `AI：${input.verdicts.get(post.postId)!.label}`))
       );
     }
@@ -452,12 +452,12 @@ export function detect(input: DetectInput): Finding[] {
       worded[found].push(own ? threadItem(own) : postItem(post));
     }
     if (worded.block.length) {
-      const items = worded.block.map((item) => ({ ...item, note: "命中屏蔽词", block: true }));
-      entry.add("content", 70, "命中屏蔽词", items);
+      const items = worded.block.map((item) => ({ ...item, note: "包含屏蔽词", block: true }));
+      entry.add("content", 70, "内容包含屏蔽词", items);
     }
     if (worded.report.length) {
-      const items = worded.report.map((item) => ({ ...item, note: "命中敏感词" }));
-      entry.add("content", worded.block.length ? 0 : 40, "命中敏感词，需人工核实", items);
+      const items = worded.report.map((item) => ({ ...item, note: "包含敏感词" }));
+      entry.add("content", worded.block.length ? 0 : 40, "内容包含敏感词，请人工核实", items);
     }
 
     const breaking = new Set<string>();
@@ -477,11 +477,11 @@ export function detect(input: DetectInput): Finding[] {
       const problems = pageProblems(change.page, details, config);
       const words = [...config.blockWords, ...config.sensitiveWords];
       if (hitsWords(details.text, isTrusted ? config.blockWords : words, config.wordExceptions)) {
-        problems.push("命中敏感词");
+        problems.push("包含敏感词");
       }
       if (!problems.length) continue;
-      entry.add("rule", pageScored ? 0 : 40, `页面 ${change.page}：${problems.join("；")}`, [
-        pageItem(change, problems.join("；")),
+      entry.add("rule", pageScored ? 0 : 40, `页面 ${change.page} ${problems.join("，")}`, [
+        pageItem(change, problems.join("，")),
       ]);
       pageScored = true;
     }

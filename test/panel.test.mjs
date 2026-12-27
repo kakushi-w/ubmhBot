@@ -106,7 +106,7 @@ test("不勾连带时保留别人的回复", async () => {
   const index = await go();
   assert.ok(site.posts.has(other));
   assert.match(site.posts.get(root).source, /ubmhbot:hidden/);
-  assert.match(index.log[0].notes[0], /别人回复/);
+  assert.match(index.log[0].notes[0], /其他用户的回复/);
 });
 
 test("回复树：列表带父帖，同时选中父帖和回复时全部删掉", async () => {
@@ -161,7 +161,7 @@ test("没有原分类记录的串要指定分类", async () => {
   op({ action: "restore", items: [T(id)] });
   let index = await go();
   assert.equal(site.threads.get(id).categoryId, trash);
-  assert.match(index.log[0].failed[0], /原来的分类/);
+  assert.match(index.log[0].failed[0], /无法确定原分类/);
   op({ action: "restore", categoryId: 1, items: [T(id)] });
   index = await go();
   assert.equal(site.threads.get(id).categoryId, 1);
@@ -210,7 +210,7 @@ test("补讨论区：声明发失败会重试，已有讨论串就用原来的",
   site.threads.set(5000, { id: 5000, userId: 2, title: "p", categoryId: 1, time: now - day, page: "p" });
   site.failEvents.add("savePost");
   let index = await go();
-  assert.match(index.log[0].notes.at(-1), /声明还没发出/);
+  assert.match(index.log[0].notes.at(-1), /声明尚未发出/);
   site.failEvents.clear();
   await go();
   await go();
@@ -226,7 +226,7 @@ test("补讨论区：有人在编辑时跳过，试运行不写", async () => {
   site.pages.get(id).editing = true;
   const index = await go();
   assert.equal(site.pages.get(id).source, "正文");
-  assert.match(index.log[0].failed[0], /正在编辑/);
+  assert.match(index.log[0].failed[0], /正在被编辑/);
   assert.deepEqual(index.missing, ["busy"]);
 });
 
@@ -237,7 +237,7 @@ test("补讨论区：保存结果不对就停手", async () => {
   const index = await go();
   const saves = () => site.writes.filter((w) => w.event === "savePage").length;
   assert.equal(saves(), 1);
-  assert.match(index.log[0].failed[0], /检查不通过/);
+  assert.match(index.log[0].failed[0], /校验未通过/);
   await go();
   assert.equal(saves(), 1, "之后不再自动补");
 });

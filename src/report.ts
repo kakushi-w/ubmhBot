@@ -1,4 +1,3 @@
-import { publicUrl } from "./config.js";
 import type { Case, CaseCommand, CaseItem, UserRef } from "./types.js";
 
 const kindNames = { thread: "讨论串", post: "帖子", page: "页面", edit: "页面改动" } as const;
@@ -37,10 +36,10 @@ export function caseTitle(record: Case): string {
   return `异常行为检出 #${record.id}`;
 }
 
-export function itemUrl(item: CaseItem): string {
-  if (item.kind === "thread") return `${publicUrl()}/forum/t-${item.id}`;
-  if (item.kind === "post") return `${publicUrl()}/forum/t-${item.threadId}#post-${item.id}`;
-  return `${publicUrl()}/${item.current ?? item.id}`;
+export function itemPath(item: CaseItem): string {
+  if (item.kind === "thread") return `/forum/t-${item.id}`;
+  if (item.kind === "post") return `/forum/t-${item.threadId}#post-${item.id}`;
+  return `/${item.current ?? item.id}`;
 }
 
 function clean(text: string): string {
@@ -56,7 +55,7 @@ function itemLine(item: CaseItem): string {
   if (item.note) details.push(clean(item.note));
   if (item.error) details.push(`处理失败：${statusText(item.error)}`);
   const name = `${kindNames[item.kind]} ${clean(item.id)}`;
-  return `${item.no}. [${itemUrl(item)} ${name}]（${details.join("，")}）`;
+  return `${item.no}. [${itemPath(item)} ${name}]（${details.join("，")}）`;
 }
 
 function itemList(items: CaseItem[]): string[] {

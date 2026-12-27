@@ -63,6 +63,7 @@ test("注销账号开串：隔离、汇报、只按指令删除", async () => {
   assert.equal(site.threads.get(kept).categoryId, 1);
   assert.equal(named("deletePost").length, 0);
   assert.equal(reports().length, 1);
+  assert.ok(!reports()[0].source.includes("http"), "汇报只用站内链接");
 
   await go();
   assert.equal(reports().length, 1, "不重复汇报");

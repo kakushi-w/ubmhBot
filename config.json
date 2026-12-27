@@ -1,7 +1,104 @@
 {
   "wiki": "ubmh",
   "threadId": 18231897,
-  "windowSeconds": 120,
-  "pageThreshold": 3,
-  "userAgent": "Mozilla/5.0"
+  "userAgent": "Mozilla/5.0",
+  "botUsers": ["WikitVerify"],
+  "whitelist": [],
+  "lookbackSeconds": 259200,
+  "maxWritesPerRun": 400,
+  "policy": {
+    "reportScore": 40,
+    "quarantineScore": 70,
+    "autoQuarantine": true,
+    "autoDelete": "off",
+    "autoDeleteScore": 100,
+    "autoBan": false,
+    "backupPageSource": true
+  },
+  "trust": { "minDays": 7, "minActivity": 5 },
+  "forum": {
+    "quarantineCategoryId": 6934876,
+    "excludedCategoryIds": [6934710],
+    "exemptThreadIds": [13570881, 13319359, 18231897],
+    "maxPostPages": 80,
+    "threads10m": 4,
+    "threads1h": 6,
+    "threads1hSevere": 15,
+    "threads3d": 10,
+    "posts10m": 12,
+    "ownThreadPosts10m": 30,
+    "spread10m": 8,
+    "longPostChars": 8000
+  },
+  "pages": {
+    "windowSeconds": 120,
+    "pageThreshold": 3,
+    "pages10m": 5,
+    "pages1h": 8,
+    "editedPages10m": 5,
+    "graceSeconds": 1800,
+    "maxInspect": 40,
+    "minContentChars": 10,
+    "allowedCategories": ["_default", "collab", "ubc", "file", "fragment", "component", "theme"],
+    "untaggedExemptCategories": ["file", "fragment", "component", "theme"]
+  },
+  "panel": {
+    "postDays": 180,
+    "maxWritesPerRun": 2000,
+    "protectedCategories": ["admin", "system", "nav", "forum", "search"],
+    "protectedPages": ["start"]
+  },
+  "complete": {
+    "enabled": true,
+    "auto": true,
+    "tags": ["搬运", "原创"],
+    "exemptTags": ["指导", "中心", "管理", "归档", "附件存放", "组件", "版式", "碎片", "市民档案", "重定向"],
+    "categories": ["_default", "ubc"],
+    "checksPerRun": 120,
+    "comment": "追加讨论区模块代码",
+    "notice": "机器人已在此页面添加讨论区代码。",
+    "source": "@@ @@\n------\n+ 讨论区\n[[module Comments]]"
+  },
+  "blockWords": [
+    "习近平", "習近平", "刁近平", "习猪头", "习维尼", "包子帝", "习禁评", "打倒共产党",
+    "打倒共產黨", "打倒中国共产党", "打倒中共", "打倒习近平", "打倒党中央", "推翻共产党", "推翻中国共产党", "推翻中共",
+    "杀死共产党", "杀死所有中国共产党", "共产党去死", "中共去死", "天灭中共", "共匪", "支共", "狗共",
+    "反党分子", "退党保平安", "支那", "支那人", "支那猪", "台湾永远独立", "支持台湾独立",
+    "支持台独", "台独万岁", "支持香港独立", "支持港独", "支持藏独", "支持疆独", "东突厥斯坦", "光复香港",
+    "时代革命", "六四事件", "六四屠杀", "六四大屠杀", "八九六四", "天安门事件", "天安门屠杀", "法轮功",
+    "法輪功", "法轮大法", "大屠杀是假的", "大屠杀不存在", "大屠杀没有发生", "大屠杀死得好", "大屠杀杀得好", "希特勒万岁",
+    "纳粹万岁", "法西斯万岁", "嗨希特勒", "heil hitler", "sieg heil", "天皇万岁", "天皇陛下万岁", "大东亚共荣",
+    "伊斯兰国万岁", "黑鬼", "nigger"
+  ],
+  "sensitiveWords": [
+    "大屠杀", "大屠殺", "台湾独立", "香港独立", "西藏独立", "新疆独立", "中共", "共产党",
+    "党中央", "一党专政", "独裁政权", "文化大革命", "白纸运动", "白纸革命", "颜色革命", "天安门",
+    "习主席", "国家主席", "希特勒", "纳粹", "法西斯",
+    "恐怖主义", "伊斯兰国", "种族清洗", "种族灭绝", "集中营", "反华", "辱华", "小日本"
+  ],
+  "wordExceptions": [
+    "学习近平原", "学习近平面", "学习近平时", "支那么", "支那个", "支那种", "支那些", "支那样",
+    "支那边", "支那位", "支那时", "支那天", "支那里", "支那只", "支那张", "支那把",
+    "高中共", "初中共", "其中共", "当中共", "集中共", "空中共"
+  ],
+  "raidWords": ["炸站", "爆破", "等封号", "来封我", "刷屏"],
+  "abuseWords": ["傻逼", "傻b", "煞笔", "nmsl", "你妈死", "死妈", "狗杂种", "贱货", "婊子", "废物东西", "纯纯sb", "是sb"],
+  "ai": {
+    "enabled": true,
+    "maxPosts": 60,
+    "providers": [
+      {
+        "name": "groq",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "model": "openai/gpt-oss-120b",
+        "keyEnv": "GROQ_API_KEY"
+      },
+      {
+        "name": "zhipu",
+        "url": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+        "model": "glm-4.7-flash",
+        "keyEnv": "ZHIPU_API_KEY"
+      }
+    ]
+  }
 }

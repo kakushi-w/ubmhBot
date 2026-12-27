@@ -4,44 +4,66 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "只检测，不写入"
+        type: boolean
+        default: true
+      days:
+        description: "回溯天数，留空用 config.json 的设置"
+        type: string
+        default: ""
 
 concurrency:
   group: ubmhbot
   cancel-in-progress: false
 
-permissions:
-  contents: write
-
 jobs:
   run:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
 
+      - uses: actions/cache@v6
+        with:
+          path: cache
+          key: panel-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: panel-
+
       - name: check credentials
+        if: ${{ !inputs.dry_run }}
         env:
           WIKIDOT_USERNAME: ${{ secrets.WIKIDOT_USERNAME }}
           WIKIDOT_PASSWORD: ${{ secrets.WIKIDOT_PASSWORD }}
         run: |
-          ok=1
-          if [ -z "$WIKIDOT_USERNAME" ]; then echo "WIKIDOT_USERNAME: empty"; ok=0; else echo "WIKIDOT_USERNAME: set (${#WIKIDOT_USERNAME} chars)"; fi
-          if [ -z "$WIKIDOT_PASSWORD" ]; then echo "WIKIDOT_PASSWORD: empty"; ok=0; else echo "WIKIDOT_PASSWORD: set"; fi
-          if [ "$ok" = "0" ]; then echo "::error::secret not reaching the runner"; exit 1; fi
+          if [ -z "$WIKIDOT_USERNAME" ] || [ -z "$WIKIDOT_PASSWORD" ]; then
+            echo "::error::WIKIDOT_USERNAME or WIKIDOT_PASSWORD is empty"
+            exit 1
+          fi
 
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
 
       - run: npm run build
 
-      - run: node dist/index.js
+      - run: node dist/index.js --panel cache/index.json ${{ inputs.dry_run && '--dry-run' || '' }}
         env:
+          LOOKBACK_DAYS: ${{ inputs.days }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
           WIKIDOT_USERNAME: ${{ secrets.WIKIDOT_USERNAME }}
           WIKIDOT_PASSWORD: ${{ secrets.WIKIDOT_PASSWORD }}
 
-      - run: |
+      - name: save state
+        if: ${{ !cancelled() && !inputs.dry_run }}
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A data
@@ -52,3 +74,25 @@ jobs:
             git pull --rebase --autostash
             git push
           fi
+
+      - run: |
+          mkdir site
+          cp panel/index.html panel/app.js panel/style.css site/
+          if [ -f cache/index.json ]; then cp cache/index.json site/; fi
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  panel:
+    needs: run
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

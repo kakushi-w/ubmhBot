@@ -484,7 +484,8 @@
     "flower": 1794658571,
     "plant": 1794658262,
     "ball-battle": 1794631841,
-    "xvhxdnsjsuygshsjskusy": 1798371493
+    "xvhxdnsjsuygshsjskusy": 1798371493,
+    "some-common-logical-traps": 1798620672
   },
   "aiCheckedUntil": 0,
   "cases": [
@@ -5807,6 +5808,10 @@
     "jojo-2048": {
       "missing": false,
       "at": 1798387677
+    },
+    "some-common-logical-traps": {
+      "missing": false,
+      "at": 1798623054
     }
   },
   "notices": {},

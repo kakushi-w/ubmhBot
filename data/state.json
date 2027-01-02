@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "lastEventAt": 1798786666,
+  "lastEventAt": 1798853635,
   "nextCaseId": 4,
   "users": {
     "1899481": {
@@ -365,7 +365,7 @@
     },
     "10434259": {
       "firstSeen": 1792800234,
-      "activity": 62
+      "activity": 64
     },
     "10440886": {
       "firstSeen": 1798300558,
